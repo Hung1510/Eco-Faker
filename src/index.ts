@@ -16,3 +16,4 @@ export { computeRealismScore, type RealismScore, type ScoreDimension, type Score
 export { Rng } from "./rng.js";
 export { createUniqueTracker, UniqueRetryLimitExceededError, type UniqueTracker, type UniqueTrackerOptions } from "./unique.js";
 export * from "./types.js";
+export * from "./schema/index.js";

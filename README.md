@@ -22,6 +22,17 @@ Users → Carts → (AbandonedCheckouts | Orders → Shipments → ReturnRequest
   <sub><a href="https://hung1510.github.io/Eco-Faker/">Live browser demo</a> (no install) · <a href="https://github.com/Hung1510/Eco-Faker">GitHub</a> · <a href="https://www.npmjs.com/package/eco-faker">npm</a></sub>
 </p>
 
+## Use your own schema
+
+Point it at your tables and get data that satisfies their foreign keys, unique constraints and `CHECK`s:
+
+```bash
+eco-faker inspect ./schema.sql
+eco-faker generate --schema ./schema.sql --rows 100000 --seed 42 --format sql -o seed.sql
+```
+
+Works with Postgres, MySQL and SQLite (a `.sql` file or a live database), JSON Schema and OpenAPI. The same seed always gives the same bytes. CI loads the output into all three databases. See [Custom Schemas](./docs-site/cli/custom-schemas.md).
+
 ## 📖 Full documentation
 
 **This README is a landing page, not the reference.** The complete docs -- every command, every flag, every adapter, with worked examples -- live at the documentation site, built from [`docs-site/`](./docs-site) (VitePress):

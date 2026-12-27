@@ -32,6 +32,7 @@ Validated against `config.schema.json` via [ajv](https://ajv.js.org/) — invali
 | Group | Commands |
 |---|---|
 | [`generate`](/cli/generate) | dataset generation, product catalog, recommendation data, inventory simulation, support tickets, transactional emails, scenarios, locales, multi-store, anomalies, fraud |
+| [Custom Schemas](/cli/custom-schemas) | `inspect`, `generate --schema`: fill your own Postgres, MySQL, SQLite, JSON Schema or OpenAPI schema |
 | [`serve`](/cli/serve) | mock REST API, chaos mode, auth, live feeds, OpenAPI-examples mode |
 | [Data Quality](/cli/data-quality) | `lint`, `fuzz`, `score`, `diff` |
 | [Data Lifecycle](/cli/data-lifecycle) | `version`, `replay`, `warp`, `events` |
