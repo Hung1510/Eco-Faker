@@ -29,6 +29,18 @@ inputs:
     description: "Path to a scenario file (--scenario-file, YAML or JSON) for full config control. Overrides scenario/users/seed if set."
     required: false
     default: ""
+  schema:
+    description: >-
+      Fill your own tables instead of the built-in store: a .sql, JSON Schema
+      or OpenAPI file, or "database" to read the schema from database-url.
+      The tables must already exist, so run your migrations first.
+      scenario, users, config-file and lint are ignored when this is set.
+    required: false
+    default: ""
+  rows:
+    description: "Total rows to generate across all tables. Only used with schema."
+    required: false
+    default: "1000"
   lint:
     description: "Run `my-eco-gen lint` against the generated dataset before seeding, failing the action if it finds any real issue."
     required: false
@@ -56,26 +68,40 @@ runs:
     - name: Generate dataset
       id: generate
       shell: bash
+      env:
+        SCHEMA: ${{ inputs.schema }}
+        ROWS: ${{ inputs.rows }}
+        SEED: ${{ inputs.seed }}
+        SEED_DATABASE_URL: ${{ inputs.database-url }}
       run: |
         set -e
         SEED_FILE="${{ github.workspace }}/eco-faker-seed.sql"
         JSON_FILE="${{ github.workspace }}/eco-faker-seed.json"
 
-        # Two generate calls with the same config produce a byte-identical
-        # dataset -- eco-faker's own determinism guarantee (same seed +
-        # same config = same data) -- so linting the JSON form and seeding
-        # from the SQL form of the *same* recipe is exactly as safe as
-        # linting the SQL directly would be, without needing a separate
-        # JSON->SQL conversion step this CLI doesn't otherwise have.
-        if [ -n "${{ inputs.config-file }}" ]; then
-          my-eco-gen generate --scenario-file "${{ inputs.config-file }}" --format json --output "$JSON_FILE"
-          my-eco-gen generate --scenario-file "${{ inputs.config-file }}" --format sql --output "$SEED_FILE"
+        # Without a fixed reference date the two runs below would use different
+        # clocks, and the linted JSON would not be the SQL that gets loaded.
+        # Older eco-faker versions don't have the flag, so only pass it if it exists.
+        REFERENCE=()
+        if [[ "$(my-eco-gen generate --help)" == *"--reference-date"* ]]; then
+          REFERENCE=(--reference-date "$(date -u +%Y-%m-%d)")
+        fi
+
+        if [ -n "$SCHEMA" ]; then
+          if [ "$SCHEMA" = "database" ]; then
+            npm install -g pg
+            SCHEMA="$SEED_DATABASE_URL"
+          fi
+          my-eco-gen generate --schema "$SCHEMA" --rows "$ROWS" --seed "$SEED" --format json --output "$JSON_FILE"
+          my-eco-gen generate --schema "$SCHEMA" --rows "$ROWS" --seed "$SEED" --format sql --dialect postgres --output "$SEED_FILE"
+        elif [ -n "${{ inputs.config-file }}" ]; then
+          my-eco-gen generate --scenario-file "${{ inputs.config-file }}" "${REFERENCE[@]}" --format json --output "$JSON_FILE"
+          my-eco-gen generate --scenario-file "${{ inputs.config-file }}" "${REFERENCE[@]}" --format sql --output "$SEED_FILE"
         elif [ -n "${{ inputs.scenario }}" ]; then
-          my-eco-gen generate --scenario "${{ inputs.scenario }}" --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" --format json --output "$JSON_FILE"
-          my-eco-gen generate --scenario "${{ inputs.scenario }}" --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" --format sql --output "$SEED_FILE"
+          my-eco-gen generate --scenario "${{ inputs.scenario }}" --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" "${REFERENCE[@]}" --format json --output "$JSON_FILE"
+          my-eco-gen generate --scenario "${{ inputs.scenario }}" --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" "${REFERENCE[@]}" --format sql --output "$SEED_FILE"
         else
-          my-eco-gen generate --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" --format json --output "$JSON_FILE"
-          my-eco-gen generate --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" --format sql --output "$SEED_FILE"
+          my-eco-gen generate --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" "${REFERENCE[@]}" --format json --output "$JSON_FILE"
+          my-eco-gen generate --users "${{ inputs.users }}" --seed "${{ inputs.seed }}" "${REFERENCE[@]}" --format sql --output "$SEED_FILE"
         fi
 
         echo "seed-file=$SEED_FILE" >> "$GITHUB_OUTPUT"
@@ -83,7 +109,7 @@ runs:
         echo "row-counts=$ROW_COUNTS" >> "$GITHUB_OUTPUT"
 
     - name: Lint dataset before seeding
-      if: inputs.lint == 'true'
+      if: inputs.lint == 'true' && inputs.schema == ''
       shell: bash
       run: my-eco-gen lint --input "${{ github.workspace }}/eco-faker-seed.json"
 
@@ -97,5 +123,5 @@ runs:
           echo "psql not found on this runner -- install postgresql-client first (e.g. \`sudo apt-get install -y postgresql-client\` on ubuntu-latest runners)." >&2
           exit 1
         fi
-        psql "$SEED_DATABASE_URL" -f "${{ steps.generate.outputs.seed-file }}"
-        echo "Seeded $SEED_DATABASE_URL from ${{ steps.generate.outputs.seed-file }}."
+        psql "$SEED_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "${{ steps.generate.outputs.seed-file }}"
+        echo "Seeded the database from ${{ steps.generate.outputs.seed-file }}."

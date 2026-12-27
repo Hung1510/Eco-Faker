@@ -10,6 +10,18 @@ my-eco-gen generate \
 
 `my-eco-gen generate --help` for the full flag list — every flag maps 1:1 to `config.schema.json` (see [Configuration](/api/configuration)).
 
+This page covers the built-in e-commerce dataset. To fill your own tables, see [Custom Schemas](/cli/custom-schemas).
+
+## Size, dialect and repeatable output
+
+```bash
+my-eco-gen generate --rows 100000 --seed 42 --reference-date 2026-01-01 --format sql --dialect mysql -o store.sql
+```
+
+- `--rows` sets the approximate total record count, instead of `--users`.
+- `--dialect` writes SQL for `postgres` (default), `mysql` or `sqlite`.
+- `--reference-date` fixes "now". Without it, dates follow the current time, so the same seed gives different data on each run. `--snapshot` and `replay` solve the same problem for a run you've already made.
+
 ## Product catalog
 
 ```bash

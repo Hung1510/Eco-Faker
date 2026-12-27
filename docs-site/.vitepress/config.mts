@@ -37,6 +37,7 @@ export default defineConfig({
           items: [
             { text: "Overview & Configuration", link: "/cli/" },
             { text: "generate", link: "/cli/generate" },
+            { text: "Custom Schemas (inspect, --schema)", link: "/cli/custom-schemas" },
             { text: "serve", link: "/cli/serve" },
             { text: "Data Quality (lint, fuzz, score, diff)", link: "/cli/data-quality" },
             { text: "Data Lifecycle (version, replay, warp, events)", link: "/cli/data-lifecycle" },

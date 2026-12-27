@@ -63,9 +63,17 @@ import { generateWithTemporalProfile, TEMPORAL_PROFILES, type TemporalProfile } 
 import { generateOtelExport } from "./otel.js";
 import { load as loadYaml } from "js-yaml";
 import { main as runMcpServer } from "./mcp.js";
-import type { EcoFakerConfig, Locale } from "./types.js";
+import type { Dataset, EcoFakerConfig, Locale } from "./types.js";
+import { parseDialect, runInspect, runSchemaGenerate, writeChunks } from "./schema/cli.js";
+import { datasetSqlChunks } from "./output/sql-dialect.js";
 
-const TOOL_VERSION = "0.2.1";
+const TOOL_VERSION = "0.3.0";
+
+const SCHEMA_ONLY_OPTIONS = ["tableRows", "tables", "rules", "withDdl", "schemaDialect"];
+const STORE_ONLY_OPTIONS = [
+  "users", "scenario", "scenarioFile", "stores", "snapshot", "mapping", "fraudRate", "fraudTypes", "targetFunnelRate",
+  "abandonmentRate", "returnRate", "delayProbability", "maxDelayDays", "catalogSize", "botCartRate", "remoteShippingRate", "contradictoryReturnRate",
+];
 
 interface Snapshot {
   meta: { tool: "my-eco-gen"; toolVersion: string; createdAt: string; description?: string };
@@ -180,13 +188,31 @@ function loadOrGenerateDataset(opts: Record<string, unknown>) {
   return generate(overrides, Date.now());
 }
 
+program
+  .command("inspect")
+  .description("Show the tables, keys, constraints and load order found in a schema, without generating anything.")
+  .argument("<source>", "a .sql, .json or .yaml schema file, a URL, a SQLite .db file, or a postgres:// / mysql:// database (read-only)")
+  .option("-f, --format <format>", "text | json | mermaid", "text")
+  .option("--dialect <dialect>", "how to read a .sql file: postgres | mysql | sqlite (default: detected)")
+  .option("-o, --output <path>", "write to a file instead of stdout")
+  .action((source: string, opts) => runInspect(source, opts));
+
 addCoreGenerateOptions(
   program
     .command("generate")
-    .description("Generate users, carts, abandoned checkouts, orders, shipments, and returns.")
+    .description("Generate the built-in e-commerce dataset, or fill your own schema with --schema.")
 )
   .option("-f, --format <format>", "output format: json | sql | csv", "json")
-  .option("-o, --output <path>", "output file path", "./eco-data.json")
+  .option("-o, --output <path>", "output file path (default: ./eco-data.json). With --schema: a directory for csv, or - for stdout")
+  .option("--schema <source>", "generate for your own schema: a .sql, JSON Schema or OpenAPI file, a SQLite .db, or a postgres:// / mysql:// URL")
+  .option("-r, --rows <number>", "total rows across all tables (approximate for the built-in dataset)", parseIntArg)
+  .option("--dialect <dialect>", "SQL dialect to write: postgres | mysql | sqlite")
+  .option("--reference-date <date>", "the date treated as \"now\". The built-in dataset needs it for repeatable output, since it defaults to the current time")
+  .option("--table-rows <list>", "with --schema: exact counts, e.g. users=500,orders=2000")
+  .option("--tables <list>", "with --schema: only these tables, plus whatever they reference")
+  .option("--rules <path>", "with --schema: JSON or YAML file of per-column overrides")
+  .option("--with-ddl", "with --schema: also write CREATE TABLE statements")
+  .option("--schema-dialect <dialect>", "with --schema: how to read the .sql file (default: detected)")
   .option("--stores <number>", "generate N independent stores (JSON output only)", parseIntArg)
   .option("--stream", "stream NDJSON records to stdout as they're produced, instead of writing a file")
   .option("--snapshot <path>", "also save the exact seed/config/referenceNow recipe to a .snapshot.json for later replay")
@@ -201,8 +227,24 @@ addCoreGenerateOptions(
   )
   .option("--target-funnel-tolerance <number>", "acceptable distance from --target-funnel-rate before the search stops (default 0.02)", parseFloatArg)
   .action(async (opts) => {
+    if (opts.schema) {
+      rejectOptions(opts, STORE_ONLY_OPTIONS, "only applies to the built-in e-commerce dataset, not --schema");
+      await runSchemaGenerate(opts);
+      return;
+    }
+    rejectOptions(opts, SCHEMA_ONLY_OPTIONS, "needs --schema");
+    opts.output ??= "./eco-data.json";
+    const dialect = parseDialect(opts.dialect, "--dialect");
+    if (dialect && opts.format !== "sql") throw new Error("--dialect needs --format sql");
+    if (dialect && opts.mapping) throw new Error("--dialect can't be combined with --mapping");
+
     const overrides = resolveOverrides(opts);
-    const referenceNow = Date.now();
+    const referenceNow = opts.referenceDate ? new Date(opts.referenceDate).getTime() : Date.now();
+    if (Number.isNaN(referenceNow)) throw new Error(`Invalid --reference-date "${opts.referenceDate}"`);
+    if (opts.rows !== undefined) {
+      if (opts.users !== undefined) throw new Error("Use either --rows or --users, not both");
+      overrides.scaleFactor = usersForRows(opts.rows, overrides, referenceNow);
+    }
 
     if (opts.snapshot) {
       const snapshot: Snapshot = {
@@ -287,12 +329,14 @@ addCoreGenerateOptions(
     const mapping: SchemaMapping | undefined = opts.mapping
       ? (JSON.parse(readFileSync(path.resolve(process.cwd(), opts.mapping), "utf-8")) as SchemaMapping)
       : undefined;
-    const serialized = serialize(dataset, format, mapping);
-    const elapsed = (performance.now() - start).toFixed(1);
-
     const outputPath = path.resolve(process.cwd(), opts.output);
-    mkdirSync(path.dirname(outputPath), { recursive: true });
-    writeFileSync(outputPath, serialized, "utf-8");
+    if (dialect && dialect !== "postgres") {
+      await writeChunks(outputPath, datasetSqlChunks(dataset, dialect));
+    } else {
+      mkdirSync(path.dirname(outputPath), { recursive: true });
+      writeFileSync(outputPath, serialize(dataset, format, mapping), "utf-8");
+    }
+    const elapsed = (performance.now() - start).toFixed(1);
 
     const anomalyCounts = {
       botCarts: dataset.carts.filter((c) => c.anomaly?.type === "bot_activity").length,
@@ -300,7 +344,7 @@ addCoreGenerateOptions(
       contradictoryReturns: dataset.returnRequests.filter((r) => r.anomaly?.type === "contradictory_review").length,
     };
 
-    console.log(`Generated dataset in ${elapsed}ms:`);
+    console.log(`Generated ${countRecords(dataset)} records in ${elapsed}ms:`);
     console.log(
       `  catalog:             ${dataset.categories.length} categories, ${dataset.brands.length} brands, ${dataset.suppliers.length} suppliers, ${dataset.products.length} products`
     );
@@ -2011,6 +2055,23 @@ process.on("unhandledRejection", (reason) => {
   // inside an action handler) -- same clean-message treatment either way.
   reportFatalError(reason);
 });
+
+function rejectOptions(opts: Record<string, unknown>, names: string[], reason: string): void {
+  const used = names.find((name) => opts[name] !== undefined);
+  if (used) throw new Error(`--${used.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} ${reason}`);
+}
+
+function countRecords(dataset: Dataset): number {
+  return Object.values(dataset).reduce((n: number, value) => (Array.isArray(value) ? n + value.length : n), 0);
+}
+
+/** Records grow linearly with users on top of a fixed catalog, so one trial run and a correction get close. */
+function usersForRows(rows: number, overrides: Partial<EcoFakerConfig>, referenceNow: number): number {
+  const count = (users: number): number => countRecords(generate({ ...overrides, scaleFactor: users }, referenceNow));
+  const fixed = count(1);
+  const perUser = (count(200) - fixed) / 199;
+  return Math.max(1, Math.round((rows - fixed) / perUser));
+}
 
 function detectSchemaType(schemaPath: string): "prisma" | "drizzle" | "sqlalchemy" | "openapi" | undefined {
   if (schemaPath.endsWith(".prisma")) return "prisma";
