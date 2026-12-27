@@ -1,6 +1,6 @@
 {
   "name": "eco-faker",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Stateful, relationally-consistent fake data generator for e-commerce apps: carts, abandoned checkouts, orders, shipments, returns, anomaly injection, and schema-aware SQL/CSV output.",
   "license": "MIT",
   "author": "Hung1510",

@@ -67,7 +67,7 @@ import type { Dataset, EcoFakerConfig, Locale } from "./types.js";
 import { parseDialect, runInspect, runSchemaGenerate, writeChunks } from "./schema/cli.js";
 import { datasetSqlChunks } from "./output/sql-dialect.js";
 
-const TOOL_VERSION = "0.2.1";
+const TOOL_VERSION = "0.3.0";
 
 const SCHEMA_ONLY_OPTIONS = ["tableRows", "tables", "rules", "withDdl", "schemaDialect"];
 const STORE_ONLY_OPTIONS = [
