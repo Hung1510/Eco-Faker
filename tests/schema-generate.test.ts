@@ -99,6 +99,14 @@ describe("relationships", () => {
     expect(rowsOf(db, "users").every((u) => /@example\.(com|org|net)$/.test(u.email as string))).toBe(true);
   });
 
+  it("derives a person's email from their name", () => {
+    const people = fromSql("CREATE TABLE customers (id int PRIMARY KEY, name text NOT NULL, email text NOT NULL);", { rows: 100 });
+    for (const { name, email } of rowsOf(people, "customers") as { name: string; email: string }[]) {
+      const last = name.split(" ").pop()!.replace(/[^\w]/g, "").toLowerCase();
+      expect(email).toContain(last);
+    }
+  });
+
   it("sets a cyclic key with an UPDATE and moves sequences past the generated ids", () => {
     const text = sql(db);
     expect(text).toMatch(/UPDATE "tenants" SET "owner_id" = \d+ WHERE "id" = \d+;/);

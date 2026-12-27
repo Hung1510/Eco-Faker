@@ -226,14 +226,16 @@ function nameFor({ faker }: ValueContext, _row: Row, tableName: string): string 
 }
 
 /** Reserved example domains only, so generated addresses can never reach a real inbox. */
-function emailFor({ faker, rng }: ValueContext, row: Row): string {
+function emailFor({ faker, rng }: ValueContext, row: Row, tableName: string): string {
   const named = (pattern: RegExp): string | undefined => {
     const key = Object.keys(row).find((k) => pattern.test(k) && typeof row[k] === "string");
     return key && (row[key] as string);
   };
+  const isPerson = PERSON_TABLES.test(splitWords(tableName).join("_"));
+  const full = named(/^(full|display)_?name$/i) ?? (isPerson ? named(/^name$/i) : undefined);
   const first = named(/^first_?name$/i) ?? faker.person.firstName();
   const last = named(/^last_?name$/i) ?? faker.person.lastName();
-  const local = `${first}.${last}`.normalize("NFKD").replace(/[^\w.]/g, "").toLowerCase();
+  const local = (full?.trim().replace(/\s+/g, ".") ?? `${first}.${last}`).normalize("NFKD").replace(/[^\w.]/g, "").replace(/\.{2,}|^\.|\.$/g, "").toLowerCase();
   const name = local.length > 1 ? local : "user";
   return `${name}${rng.int(1, 9999)}@example.${rng.pick(["com", "org", "net"])}`;
 }
