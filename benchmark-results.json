@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-27T15:31:30.054Z",
+  "generatedAt": "2026-12-28T07:12:30.191Z",
   "nodeVersion": "v20.20.2",
   "scaleFactor": 1000,
   "seed": 1,
-  "generationMs": 693.3,
+  "generationMs": 1113.7,
   "totalRecords": 53856,
-  "recordsPerSecond": 77675,
+  "recordsPerSecond": 48358,
   "recordCounts": {
     "categories": 33,
     "brands": 13,
