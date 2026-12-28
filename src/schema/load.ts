@@ -141,10 +141,9 @@ async function readSqliteDdl(file: string): Promise<string> {
   type Sqlite = {
     DatabaseSync: new (path: string, options: { readOnly: boolean }) => { prepare(sql: string): { all(): unknown[] }; close(): void };
   };
-  let sqlite: Sqlite;
-  try {
-    sqlite = (await import("node:sqlite" as string)) as Sqlite;
-  } catch {
+  // Not an import: Vite fails on node:sqlite even when this code never runs.
+  const sqlite = process.getBuiltinModule?.("node:sqlite") as Sqlite | undefined;
+  if (!sqlite) {
     throw new Error("Reading a SQLite file needs Node 22.13 or newer. On older versions, export it first: sqlite3 app.db .schema > schema.sql");
   }
   const database = new sqlite.DatabaseSync(file, { readOnly: true });
