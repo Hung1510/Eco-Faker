@@ -39,6 +39,20 @@ jobs:
       # ...your own test steps against the now-seeded database...
 ```
 
+### Seeding your own tables
+
+Run your migrations first, then let the action read the schema straight from the database:
+
+```yaml
+      - run: npm run migrate
+      - uses: Hung1510/Eco-Faker/.github/actions/seed-database@main
+        with:
+          database-url: postgres://eco:eco@localhost:5432/eco_faker
+          schema: database        # or a path: ./schema.sql, ./openapi.yaml
+          rows: "10000"
+          seed: "42"
+```
+
 ## Inputs
 
 | Input | Required | Default | Meaning |
@@ -48,6 +62,8 @@ jobs:
 | `users` | no | `200` | Number of core users to generate. Ignored if `config-file` is set |
 | `seed` | no | `1` | Seed for reproducible generation. Ignored if `config-file` is set |
 | `config-file` | no | (none) | Path to a scenario file (`--scenario-file`, YAML or JSON) for full config control -- overrides `scenario`/`users`/`seed` |
+| `schema` | no | (none) | Fill your own tables: a `.sql`, JSON Schema or OpenAPI file, or `database` to read them from `database-url`. The tables must already exist. `scenario`, `users`, `config-file` and `lint` are ignored |
+| `rows` | no | `1000` | Total rows across all tables. Only used with `schema` |
 | `lint` | no | `true` | Run `my-eco-gen lint` against the generated dataset before seeding, failing the job if it finds any real issue |
 | `eco-faker-version` | no | `latest` | npm version/tag of `eco-faker` to install |
 

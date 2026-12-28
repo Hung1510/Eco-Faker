@@ -39,7 +39,7 @@ function targetTableName(mapping: SchemaMapping | undefined, table: string): str
   return mapping?.[table]?.targetModel ?? table;
 }
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS categories (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,

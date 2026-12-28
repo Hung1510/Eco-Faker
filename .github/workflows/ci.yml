@@ -113,6 +113,46 @@ jobs:
           node dist/cli.js test --url http://localhost:4600 --contract /tmp/contract.json
           kill $SERVER_PID
 
+  schema-databases:
+    name: Custom schemas load into real Postgres, MySQL and SQLite
+    runs-on: ubuntu-latest
+    needs: test
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: eco
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: eco
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -peco"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      PGPASSWORD: eco
+      MYSQL_PWD: eco
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: "npm"
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save pg mysql2
+      - name: Load every fixture into every database
+        run: bash scripts/schema-db-test.sh
+
   mock-api-e2e:
     name: Mock API end-to-end (serve, chaos, auth, openapi, live)
     runs-on: ubuntu-latest

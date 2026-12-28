@@ -1,6 +1,6 @@
 {
   "name": "eco-faker",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Stateful, relationally-consistent fake data generator for e-commerce apps: carts, abandoned checkouts, orders, shipments, returns, anomaly injection, and schema-aware SQL/CSV output.",
   "license": "MIT",
   "author": "Hung1510",
@@ -8,6 +8,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
+    "eco-faker": "dist/cli.js",
     "my-eco-gen": "dist/cli.js"
   },
   "repository": {

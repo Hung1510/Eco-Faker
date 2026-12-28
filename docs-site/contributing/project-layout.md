@@ -41,6 +41,15 @@ src/
   introspect/
     prisma.ts / drizzle.ts / sqlalchemy.ts   schema parsers
     mapper.ts                 fuzzy canonical-column -> schema-column matcher
+  schema/                   custom schemas (`inspect`, `generate --schema`)
+    parse-sql.ts / tokenizer.ts   Postgres, MySQL and SQLite DDL -> schema model
+    parse-json-schema.ts          JSON Schema / OpenAPI -> schema model
+    load.ts                       files, URLs and live databases
+    check-expr.ts                 CHECK constraint parser and evaluator
+    plan.ts                       load order, row counts, unique-constraint limits
+    generate.ts / values.ts       rows and column values
+    verify.ts                     independent check of the finished data
+    emit.ts                       SQL per dialect, JSON, NDJSON, CSV
   output/
     json.ts / sql.ts / csv.ts   (sql.ts and csv.ts accept an optional SchemaMapping)
     ai-dataset.ts              Text2SQL/RAG-corpus/agent-scenarios/eval-set export
@@ -58,6 +67,7 @@ examples/
   playwright-e2e/, react-query/, cli-serve-contract-test/    full example projects, see Testing -> Example Projects
 scripts/
   smoke-test.mjs           CI structural smoke test against compiled dist/
+  schema-db-test.sh         loads generated data into real Postgres, MySQL and SQLite
   perf-regression.mjs       generation-time/memory regression check against a stored baseline
 docs-site/
   full VitePress documentation site (this site) -- see docs-site/README.md if contributing to docs

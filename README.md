@@ -6,7 +6,32 @@
 [![records/sec](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FHung1510%2FEco-Faker%2Fmain%2Fbenchmark-results.json&query=%24.recordsPerSecond&label=records%2Fsec&color=blue)](./benchmark-results.json)
 [![relational integrity](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FHung1510%2FEco-Faker%2Fmain%2Fbenchmark-results.json&query=%24.relationalIntegrityPercent&suffix=%25&label=relational%20integrity&color=brightgreen)](./benchmark-results.json)
 
-Stateful, relationally-consistent fake-data generator for e-commerce apps. Every `Cart`, `Order`, `Shipment`, and `ReturnRequest` is derived from the same underlying state machine, so the dataset reads like a real store's history instead of unrelated fixtures.
+**Realistic test data for your own database schema.** Point eco-faker at your tables and get rows that satisfy their foreign keys, unique constraints and `CHECK`s. The same seed always gives the same data.
+
+```bash
+npm install -g eco-faker
+
+eco-faker inspect ./schema.sql
+eco-faker generate --schema ./schema.sql --rows 100000 --seed 42 --format sql -o seed.sql
+```
+
+<p align="center">
+  <img src="./docs/schema-demo.gif" alt="Terminal demo: eco-faker inspects a four-table Postgres schema, generates 100,000 related rows in about a second, and psql loads them without a constraint error" width="800">
+  <br>
+  <sub>Real output, using <a href="./docs/demo-schema.sql">this schema</a></sub>
+</p>
+
+- **Reads what you already have:** Postgres, MySQL and SQLite (a `.sql` file or a live database), JSON Schema, and OpenAPI.
+- **Handles awkward schemas:** composite, circular and self-referencing foreign keys, join tables, enums, and unique indexes.
+- **Checks before it writes:** if any row breaks a constraint, the command fails and writes nothing.
+- **Tested on real databases:** CI loads 100,000 rows each into Postgres, MySQL and SQLite with constraints on.
+- **Fits your tests and CI:** SQL, JSON or CSV output, a library API for fixtures, and a [GitHub Action](./.github/actions/seed-database) that seeds the database your migrations just created.
+
+See [Custom Schemas](./docs-site/cli/custom-schemas.md) for row counts, per-column rules, and what isn't covered.
+
+## No schema yet? Use the built-in store
+
+eco-faker also ships a complete e-commerce dataset. Every `Cart`, `Order`, `Shipment` and `ReturnRequest` comes from the same state machine, so it reads like a real store's history.
 
 ```
 Users → Carts → (AbandonedCheckouts | Orders → Shipments → ReturnRequests)
@@ -37,11 +62,11 @@ Users → Carts → (AbandonedCheckouts | Orders → Shipments → ReturnRequest
 
 Run it locally: `cd docs-site && npm install && npm run docs:dev`
 
-## Try it in 30 seconds
+## Try the store in 30 seconds
 
 ```bash
 npm install -g eco-faker
-my-eco-gen generate --scenario black-friday --users 100 --format sql --output ./seed.sql
+eco-faker generate --scenario black-friday --users 100 --format sql --output ./seed.sql
 ```
 
 No Node? No problem:
@@ -71,7 +96,3 @@ See [Run from Source](./docs-site/getting-started/run-from-source.md) for the fu
 Full-fidelity e-commerce data generation (product catalog, recommendations, inventory, support tickets, transactional emails, fraud/anomaly injection, 73 locales) · a mock REST API (`serve`) with chaos mode, auth, live feeds, and OpenAPI/Postman export · adapters for MSW, tRPC, GraphQL, React Query, and Apollo Client -- no server required · contract/mutation/scenario/Gherkin testing against any live API · data-quality tooling (`lint`, `fuzz`, `score`, `diff`) · exports to SQL/CSV/Elasticsearch/ClickHouse/Great Expectations/k6/OpenTelemetry · framework scaffolding for Next.js, MSW, Prisma, Drizzle, and SQLAlchemy · an MCP server · a VS Code extension · and more.
 
 See the [CLI Reference](./docs-site/cli/) for the complete, current list -- this README no longer tries to enumerate every feature itself.
-
-## Roadmap
-
-See [ROADMAP.md](./ROADMAP.md) for what's next and the full history of what's been built, why, and every real bug found along the way.
